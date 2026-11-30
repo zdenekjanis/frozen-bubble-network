@@ -1,0 +1,202 @@
+Description: client: use a configurable HTTPS master server
+ The master servers hard coded in the client (www.frozen-bubble.org and
+ mirrors) are gone, and so is the position information of api.hostip.info.
+ This patch:
+  - replaces the hand written HTTP/1.0 client by HTTP::Tiny, which adds
+    HTTPS support with certificate verification (needs IO::Socket::SSL
+    and Net::SSLeay); it is also used for --replay <URL>,
+  - fetches the server list from <master>/servers/serverlist-<proto major>
+    where <master> is $default_masterserver or the base URL given with
+    --master-server (now documented in --help and the manual page),
+  - retrieves the geographical position from <master>/servers/geolocate,
+    which answers in the same "Latitude: x / Longitude: y" format as
+    hostip.info used to.
+Author: Zdeněk Janiš <zdenek.janis.frozen-bubble@brajan.cz>
+Bug-Debian: https://bugs.debian.org/1155880
+Forwarded: https://github.com/kthakore/frozen-bubble/pull/86
+Last-Update: 2026-11-30
+--- a/bin/frozen-bubble
++++ b/bin/frozen-bubble
+@@ -203,7 +203,8 @@
+  --joysticks-info       print information about detected joystick(s) on startup
+  --no-echo              when sound is enabled, disable echoing each typed character with a typewriter sound
+  --my-nick <nick>       for net/lan games, use this nick instead of username (max 10 chars, ASCII alphanumeric plus dash and underscore only)
+- --private              when starting a net game, don't use http://hostip.info/ to retrieve your geographical position to send it to other players
++ --master-server <url>  use this master server (base URL, e.g. https://host) for retrieving the server list and the geographical position
++ --private              when starting a net game, don't ask the master server for your geographical position to send it to other players
+  --record <dir>         specify the recording directory (normally, records are saved in the directory '$FBHOME/records')
+  --auto-record          automatically record all applicable games (normally, a record is triggered by hitting the Print Screen key during a game)
+  --comment '...'        add the comment enclosed between simple quotes to records (must not contain anything else than ASCII), it will be shown on console when playing back the record later
+@@ -4360,26 +4361,24 @@
+     Games::FrozenBubble::Net::send_and_receive('NICK', $mynick);
+ 
+     my $geolocate = sub {
+-        smg_add_status_msg(loc("*** Please wait, retrieving your geographical location from http://hostip.info/..."));
++        smg_add_status_msg(loc("*** Please wait, retrieving your geographical location from the master server..."));
+         eval {
+             local $SIG{ALRM} = sub { die "alarm\n" };
+             alarm 5;
+-            my $data = Games::FrozenBubble::Net::http_download('http://api.hostip.info/get_html.php?position=true');
++            my $data = Games::FrozenBubble::Net::http_download(Games::FrozenBubble::Net::geolocate_url());
+             ($mylatitude) = $data =~ /Latitude: (-?\S{1,5})/;
+             ($mylongitude) = $data =~ /Longitude: (-?\S{1,5})/;
+             if (defined($mylatitude)) {
+                 smg_add_status_msg(loc("*** Done, you are positioned as the flashing red dot!"));
+             } else {
+-                smg_add_status_msg(loc("*** hostip.info doesn't know the geographical location of your IP address"));
+-                smg_add_status_msg(loc("*** If you want that your location appears on the map, fix your entry at http://hostip.info/"));
+-                smg_add_status_msg(loc("*** Then type /geolocate to see yourself on the map"));
++                smg_add_status_msg(loc("*** The master server doesn't know the geographical location of your IP address"));
+                 $mylatitude = '';
+             }
+             alarm 0;
+         };
+         if ($@) {
+             if ($@ =~ /^alarm/) {
+-                smg_add_status_msg(loc("*** hostip.info didn't reply within 5 seconds, giving up"));
++                smg_add_status_msg(loc("*** The master server didn't reply within 5 seconds, giving up"));
+             }
+             $mylatitude = '';
+         }
+@@ -6384,9 +6383,15 @@
+ 
+ =item B<--private>
+ 
+-after connecting to a server for a NET game, don't use
+-http://hostip.info/ to retrieve your geographical position to
+-send it to other players
++after connecting to a server for a NET game, don't ask the
++master server for your geographical position to send it to
++other players
++
++=item B<--master-server> I<url>
++
++use the specified master server (base URL, for example
++https://fb.games.uurl.cz) for retrieving the list of
++NET game servers and your geographical position
+ 
+ =item B<--record> I<directory>
+ 
+--- a/lib/Games/FrozenBubble/Net.pm
++++ b/lib/Games/FrozenBubble/Net.pm
+@@ -5,6 +5,7 @@
+ use Fcntl;
+ use Errno qw(:POSIX);
+ use POSIX qw(uname);
++use HTTP::Tiny;
+ 
+ use Time::HiRes qw(gettimeofday sleep);
+ use Games::FrozenBubble::Stuff;
+@@ -64,7 +65,15 @@
+ our $sock;
+ our $ping = 200;
+ 
+-our $masterserver;  #- for forcing the masterserver on commandline
++#- base URL of the master server (server list and geolocation); HTTPS only
++our $default_masterserver = 'https://fb.games.uurl.cz';
++our $masterserver;  #- for forcing the masterserver on commandline (base URL)
++
++sub masterserver_url() {
++    my $url = $masterserver || $default_masterserver;
++    $url =~ s{/+$}{};
++    return $url;
++}
+ 
+ sub send_($) {
+     my ($msg) = @_;
+@@ -365,76 +374,33 @@
+ sub http_download($) {
+     my ($url) = @_;
+ 
+-    my ($host, $port, $path) = $url =~ m,^http://([^/:]+)(?::(\d+))?(/\S*)?$,;
+-    $port ||= 80;
+-
+-    my $sock = IO::Socket::INET->new(PeerAddr => $host, PeerPort => $port, Proto => 'tcp', Timeout => 5);
+-    if (!$sock) {
+-        print STDERR "Couldn't connect to $host:$port:\n\t$@\n";
++    if ($url !~ m,^https?://,) {
++        print STDERR "http_download: unsupported URL $url\n";
+         return;
+     }
+-    $sock->autoflush;
+ 
+     my ($sysname, undef, undef, undef, $machine) = uname();
+-    my $bytes = syswrite($sock, join("\r\n",
+-                                     "GET $path HTTP/1.0",
+-                                     "Host: $host:$port",
+-                                     "User-Agent: Frozen-Bubble client version $Games::FrozenBubble::RELEASE_VERSION (protocol version $proto_major.$proto_minor) on $sysname/$machine",
+-                                     "", ""));
+-    if (!$bytes) {
+-        close $sock;
+-        return;
+-    }
+-
+-    #- skip until empty line
+-    my ($now, $last, $buf, $tmp) = 0;
+-    my $read = sub {
+-        my $got = sysread($sock, $buf, 1);
+-        if ($got == 0) {
+-            die 'eof';
+-        } elsif (!defined($got)) {
+-            die "sys error: $!";
+-        } else {
+-            $tmp .= $buf;
+-        };
+-    };
+-    eval {
+-        do {
+-            $last = $now;
+-            &$read; &$read if $buf =~ /\015/;
+-            $now = $buf =~ /\012/;
+-        } until $now && $last;
+-
+-        if ($tmp =~ m|^HTTP/\d\.\d (.*\b(\d+)\b.*)| && $2 == 200) {
+-            $tmp = '';
+-            while (1) { &$read }
+-        } else {
+-            die "HTTP error fetching http://$host:$port$path: $1\n";
+-        }
+-    };
+-
+-    if ($@ =~ /^eof/) {
+-        close $sock;
+-        return $tmp;
+-    } elsif ($@ =~ /^alarm/) {
+-        die;
+-    } else {
+-        print STDERR "http_download: $@\n";
+-        close $sock;
+-        return;
++    my $http = HTTP::Tiny->new(
++        agent      => "Frozen-Bubble client version $Games::FrozenBubble::RELEASE_VERSION (protocol version $proto_major.$proto_minor) on $sysname/$machine",
++        timeout    => 5,
++        verify_SSL => 1,
++        max_size   => 10*1024*1024,
++    );
++    my $response = $http->get($url);
++    if ($response->{success}) {
++        return $response->{content};
+     }
++    print STDERR "http_download: error fetching $url: $response->{status} $response->{reason}\n";
++    print STDERR "\t$response->{content}\n" if $response->{status} == 599;
++    return;
+ }
+ 
+ sub get_server_list() {
+-    my @masters = qw(http://www.frozen-bubble.org/servers/serverlist
+-                     http://frozen-bubble.sourceforge.net/serverlist
+-                     http://webother.linuxfr.org/serverlist
+-                     http://fb.mandrivalinux.org/serverlist);
+-    foreach ($masterserver || map { "$_-$proto_major" } @masters) {
+-        my $serverlist = http_download($_);
+-        defined $serverlist and return $serverlist;
+-    }
+-    return;
++    return http_download(masterserver_url() . "/servers/serverlist-$proto_major");
++}
++
++sub geolocate_url() {
++    return masterserver_url() . "/servers/geolocate";
+ }
+ 
+ our $myid;

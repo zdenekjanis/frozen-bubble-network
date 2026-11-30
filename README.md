@@ -21,15 +21,21 @@ long-term commitment are at <https://fb.games.uurl.cz/about>.
 
 ## Patches
 
-They are in DEP-3 format against the Debian package `frozen-bubble 2.212-13`,
-applied with quilt after the Debian patches, in the order of
-[`patches/series`](patches/series).
+They are in DEP-3 format, applied in the order of [`patches/series`](patches/series).
 
 | Patch | What it does |
 |---|---|
 | [`fb-server-https-master-server.patch`](patches/fb-server-https-master-server.patch) | `fb-server` talks to the master server with libcurl over HTTPS, certificate verified. New option `-M <url>` (also `M <url>` in the configuration file). Fixes the blacklist prefix matching and the logging of master server errors. |
 | [`client-https-master-server.patch`](patches/client-https-master-server.patch) | The client uses HTTP::Tiny over HTTPS for the server list and the geolocation (`api.hostip.info` is gone as well). New option `--master-server <url>`. Needs IO::Socket::SSL and Net::SSLeay. |
 | [`fb-server-report-players.patch`](patches/fb-server-report-players.patch) | Optional. `fb-server` reports its players (nick, approximate location, state) to the master server, which shows them on its map. Option `-r` turns it off. |
+
+Which patches to use:
+
+| Source | Patches |
+|---|---|
+| Debian / Ubuntu package (after the Debian patches) | [`patches/`](patches/) |
+| plain upstream tarball `Games-FrozenBubble-2.212` (CPAN), e.g. Fedora, openSUSE, Gentoo, Arch | [`patches/upstream-2.212/`](patches/upstream-2.212/) |
+| upstream git (master, 2017) | [pull request #86](https://github.com/kthakore/frozen-bubble/pull/86) ([.patch](https://github.com/kthakore/frozen-bubble/pull/86.patch)) |
 
 The default master server URL is set in two places:
 
