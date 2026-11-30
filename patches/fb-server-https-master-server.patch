@@ -15,8 +15,8 @@ Description: fb-server: register to a configurable HTTPS master server
   - fixes the logging of error tags returned by the master server, which
     only ever printed the first one.
 Author: Zdeněk Janiš <zdenek.janis.frozen-bubble@brajan.cz>
-Forwarded: no
-Last-Update: 2026-11-28
+Forwarded: https://github.com/kthakore/frozen-bubble/pull/86
+Last-Update: 2026-11-30
 
 diff --git a/inc/My/Builder.pm b/inc/My/Builder.pm
 index ffec02d..27f4561 100644

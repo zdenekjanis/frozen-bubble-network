@@ -12,8 +12,8 @@ Description: fb-server: report the players to the master server
  conn_terminated() now resets nick[fd], geoloc[fd] and IP[fd] after freeing
  them, as the list goes through all file descriptors.
 Author: Zdeněk Janiš <zdenek.janis.frozen-bubble@brajan.cz>
-Forwarded: no
-Last-Update: 2026-11-29
+Forwarded: https://github.com/kthakore/frozen-bubble/pull/86
+Last-Update: 2026-11-30
 ---
 --- a/server/game.c
 +++ b/server/game.c
