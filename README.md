@@ -41,7 +41,7 @@ The default master server URL is set in two places:
 - **Debian:** a bug report and merge requests to the Debian Perl team
   (salsa). The `fb-server` program and a systemd service are also split into
   separate packages, so that a game server doesn't need the whole game.
-- **Upstream:** a pull request to
+- **Upstream:** [pull request #86](https://github.com/kthakore/frozen-bubble/pull/86) to
   [kthakore/frozen-bubble](https://github.com/kthakore/frozen-bubble).
 - **Packages for Debian 13 (trixie):** <https://pkg.brajan.cz/debian>
   (`frozen-bubble`, `frozen-bubble-server`), version `2.212-13+brajanN`.
