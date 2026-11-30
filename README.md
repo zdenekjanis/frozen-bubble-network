@@ -38,7 +38,7 @@ The default master server URL is set in two places:
 
 ## Where the changes are
 
-- **Debian:** a bug report and merge requests to the Debian Perl team
+- **Debian:** [bug #1155880](https://bugs.debian.org/1155880) and merge requests to the Debian Perl team
   (salsa). The `fb-server` program and a systemd service are also split into
   separate packages, so that a game server doesn't need the whole game.
 - **Upstream:** [pull request #86](https://github.com/kthakore/frozen-bubble/pull/86) to

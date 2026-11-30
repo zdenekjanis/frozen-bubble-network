@@ -12,6 +12,7 @@ Description: client: use a configurable HTTPS master server
     which answers in the same "Latitude: x / Longitude: y" format as
     hostip.info used to.
 Author: Zdeněk Janiš <zdenek.janis.frozen-bubble@brajan.cz>
+Bug-Debian: https://bugs.debian.org/1155880
 Forwarded: https://github.com/kthakore/frozen-bubble/pull/86
 Last-Update: 2026-11-30
 
