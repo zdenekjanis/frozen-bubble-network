@@ -13,6 +13,8 @@ This repository has:
 - the **description of the master server protocol**, so anybody can run
   another master server.
 
+The whole story and the current status: <https://pkg.brajan.cz/doc/frozen-bubble/>.
+
 The default master server is <https://fb.games.uurl.cz>. It shows a world map
 of the game servers and their players. Information, data processing and the
 long-term commitment are at <https://fb.games.uurl.cz/about>.
@@ -72,4 +74,4 @@ frozen-bubble --master-server https://master.example.org
 - The patches are licensed like Frozen-Bubble: GNU GPL version 2 (see
   [COPYING](COPYING)).
 
-Contact: Zdeněk Janiš <zdenek.janis.frozen-bubble@brajan.cz>
+Problems and suggestions by e-mail: Zdeněk Janiš <zdenek.janis.frozen-bubble@brajan.cz>
